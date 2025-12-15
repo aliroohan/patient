@@ -53,7 +53,14 @@ export const authApi = {
     logout: () => api.post('/auth/logout'),
     getMe: () => api.get('/auth/me'),
     updateMe: (data) => api.put('/auth/me', data),
+    
+    // Admin operations
     getUsers: () => api.get('/auth/users'),
+    getDoctors: () => api.get('/auth/doctors'),
+    createUser: (data) => api.post('/auth/users', data),
+    updateUser: (id, data) => api.put(`/auth/users/${id}`, data),
+    activateUser: (id) => api.put(`/auth/users/${id}/activate`),
+    deactivateUser: (id) => api.put(`/auth/users/${id}/deactivate`),
     deleteUser: (id) => api.delete(`/auth/users/${id}`),
 };
 
@@ -73,6 +80,42 @@ export const analyzeDrugInteractions = (id, medication) =>
     api.get(`/patients/${id}/drug-interactions?new_medication=${encodeURIComponent(medication)}`);
 export const semanticSearch = (query, limit = 5) =>
     api.get(`/patients/search/semantic?query=${encodeURIComponent(query)}&limit=${limit}`);
+
+// Delete Request API endpoints
+export const deleteRequestApi = {
+    // Create a delete request for a patient
+    createRequest: (patientId, reason) =>
+        api.post(`/patients/${patientId}/delete-request`, { reason }),
+    
+    // Get all delete requests (admin only)
+    getAll: (params = {}) => {
+        const queryParams = new URLSearchParams();
+        Object.entries(params).forEach(([key, value]) => {
+            if (value) queryParams.append(key, value);
+        });
+        return api.get(`/delete-requests?${queryParams.toString()}`);
+    },
+    
+    // Get pending delete requests (admin only)
+    getPending: () => api.get('/delete-requests/pending'),
+    
+    // Get current user's delete requests
+    getMyRequests: () => api.get('/delete-requests/my-requests'),
+    
+    // Get a specific delete request
+    get: (requestId) => api.get(`/delete-requests/${requestId}`),
+    
+    // Approve a delete request (admin only)
+    approve: (requestId, notes = null) =>
+        api.put(`/delete-requests/${requestId}/approve`, { notes }),
+    
+    // Reject a delete request (admin only)
+    reject: (requestId, notes) =>
+        api.put(`/delete-requests/${requestId}/reject`, { notes }),
+    
+    // Cancel a delete request
+    cancel: (requestId) => api.delete(`/delete-requests/${requestId}`),
+};
 
 // Warning API endpoints
 export const warningApi = {
@@ -120,7 +163,7 @@ export const appointmentApi = {
     cancel: (id, reason = null) =>
         api.post(`/appointments/${id}/cancel`, { reason }),
     complete: (id, notes = null) =>
-        api.post(`/appointments/${id}/complete?notes=${encodeURIComponent(notes || '')}`),
+        api.post(`/appointments/${id}/complete`, { notes }),
     getSummary: (id) =>
         api.get(`/appointments/${id}/summary`),
     getPatientAppointments: (patientId, includePast = false) =>
@@ -130,4 +173,3 @@ export const appointmentApi = {
 };
 
 export default api;
-

@@ -1,24 +1,38 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { getPatient, getSummary } from "../services/api";
+import { getPatient, getSummary, deletePatient, deleteRequestApi } from "../services/api";
+import { useAuth } from "../context/AuthContext";
 import ReactMarkdown from "react-markdown";
 import {
   ArrowLeft, User, Calendar, Heart, Pill, FileText,
-  Sparkles, AlertCircle, Activity, Clock, Edit
+  Sparkles, AlertCircle, Activity, Clock, Edit, Trash2,
+  X, CheckCircle, XCircle
 } from "lucide-react";
 
 export default function PatientDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [patient, setPatient] = useState(null);
   const [summary, setSummary] = useState("");
   const [loading, setLoading] = useState(true);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [customQuery, setCustomQuery] = useState("");
 
+  // Delete modal states
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [notification, setNotification] = useState({ show: false, message: '', type: 'success' });
+
   useEffect(() => {
     fetchPatientData();
   }, [id]);
+
+  const showNotification = (message, type = 'success') => {
+    setNotification({ show: true, message, type });
+    setTimeout(() => setNotification({ show: false, message: '', type: 'success' }), 3000);
+  };
 
   const fetchPatientData = async () => {
     try {
@@ -75,6 +89,44 @@ export default function PatientDetails() {
     }
   };
 
+  const handleDeleteClick = () => {
+    setShowDeleteModal(true);
+    setDeleteReason("");
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (user?.role === 'admin') {
+      // Admin can directly delete
+      setDeleteLoading(true);
+      try {
+        await deletePatient(id);
+        showNotification('Patient deleted successfully');
+        setTimeout(() => navigate('/'), 1500);
+      } catch (error) {
+        showNotification(error.response?.data?.detail || 'Error deleting patient', 'error');
+      } finally {
+        setDeleteLoading(false);
+        setShowDeleteModal(false);
+      }
+    } else {
+      // Non-admin must submit a delete request
+      if (!deleteReason || deleteReason.trim().length < 10) {
+        showNotification('Please provide a reason (minimum 10 characters)', 'error');
+        return;
+      }
+      setDeleteLoading(true);
+      try {
+        await deleteRequestApi.createRequest(id, deleteReason);
+        showNotification('Delete request submitted. An admin will review your request.');
+        setShowDeleteModal(false);
+      } catch (error) {
+        showNotification(error.response?.data?.detail || 'Error submitting delete request', 'error');
+      } finally {
+        setDeleteLoading(false);
+      }
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center">
@@ -105,6 +157,16 @@ export default function PatientDetails() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50">
+      {/* Notification */}
+      {notification.show && (
+        <div className={`fixed top-4 right-4 z-[100] px-6 py-4 rounded-xl shadow-lg flex items-center gap-3 animate-slide-in ${
+          notification.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'
+        }`}>
+          {notification.type === 'success' ? <CheckCircle className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
+          <span className="font-medium">{notification.message}</span>
+        </div>
+      )}
+
       {/* Header */}
       <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
@@ -121,13 +183,22 @@ export default function PatientDetails() {
                 <p className="text-sm text-gray-500">Complete medical record</p>
               </div>
             </div>
-            <Link
-              to={`/patients/${id}/edit`}
-              className="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors"
-            >
-              <Edit className="w-4 h-4 mr-2" />
-              Edit Patient
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link
+                to={`/patients/${id}/edit`}
+                className="inline-flex items-center px-4 py-2 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors"
+              >
+                <Edit className="w-4 h-4 mr-2" />
+                Edit Patient
+              </Link>
+              <button
+                onClick={handleDeleteClick}
+                className="inline-flex items-center px-4 py-2 bg-white text-red-600 border border-red-200 font-semibold rounded-xl hover:bg-red-50 transition-colors"
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                {user?.role === 'admin' ? 'Delete' : 'Request Delete'}
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -322,6 +393,96 @@ export default function PatientDetails() {
           )}
         </div>
       </main>
+
+      {/* Delete Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full">
+            <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-red-50 rounded-t-2xl">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-red-100 rounded-lg">
+                  <Trash2 className="w-6 h-6 text-red-600" />
+                </div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  {user?.role === 'admin' ? 'Delete Patient' : 'Request Deletion'}
+                </h2>
+              </div>
+              <button
+                onClick={() => setShowDeleteModal(false)}
+                className="p-2 hover:bg-red-100 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+            <div className="p-6">
+              <div className="mb-4 p-4 bg-gray-50 rounded-lg">
+                <p className="font-semibold text-gray-900">{patient.name}</p>
+                <p className="text-sm text-gray-500">Age: {patient.age} | Gender: {patient.gender}</p>
+              </div>
+
+              {user?.role === 'admin' ? (
+                <div className="mb-4 p-4 bg-red-50 border border-red-100 rounded-lg">
+                  <p className="text-sm text-red-700">
+                    <strong>Warning:</strong> This will permanently delete the patient record.
+                    This action cannot be undone.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-gray-600 mb-4">
+                    Your deletion request will be reviewed by an administrator.
+                  </p>
+                  <div className="mb-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Reason for Deletion <span className="text-red-500">*</span>
+                    </label>
+                    <textarea
+                      value={deleteReason}
+                      onChange={(e) => setDeleteReason(e.target.value)}
+                      className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-transparent transition-all"
+                      rows={3}
+                      placeholder="Please provide a reason for this deletion request (minimum 10 characters)..."
+                      minLength={10}
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setShowDeleteModal(false)}
+                  className="flex-1 px-4 py-3 bg-gray-100 text-gray-700 font-medium rounded-xl hover:bg-gray-200 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  disabled={deleteLoading || (user?.role !== 'admin' && (!deleteReason || deleteReason.trim().length < 10))}
+                  className="flex-1 px-4 py-3 bg-red-600 text-white font-medium rounded-xl hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  {deleteLoading ? (
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <Trash2 className="w-5 h-5" />
+                      {user?.role === 'admin' ? 'Delete Patient' : 'Submit Request'}
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Animation styles */}
+      <style>{`
+        @keyframes slide-in {
+          from { transform: translateX(100%); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slide-in { animation: slide-in 0.3s ease-out; }
+      `}</style>
     </div>
   );
 }

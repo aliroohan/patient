@@ -10,7 +10,8 @@ import {
     AlertTriangle,
     Menu,
     X,
-    ChevronDown
+    ChevronDown,
+    Shield
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 
@@ -38,11 +39,17 @@ export default function Header() {
         navigate('/login');
     };
 
+    // Base navigation links
     const navLinks = [
         { path: '/', label: 'Patients', icon: Users },
         { path: '/appointments', label: 'Appointments', icon: Calendar },
         { path: '/warnings', label: 'Warnings', icon: AlertTriangle },
     ];
+
+    // Add admin link if user is admin
+    if (user?.role === 'admin') {
+        navLinks.push({ path: '/admin', label: 'Admin', icon: Shield });
+    }
 
     const isActive = (path) => location.pathname === path;
 
@@ -82,7 +89,9 @@ export default function Header() {
                                     key={link.path}
                                     to={link.path}
                                     className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${isActive(link.path)
-                                            ? 'bg-blue-50 text-blue-700'
+                                            ? link.path === '/admin' 
+                                                ? 'bg-purple-50 text-purple-700'
+                                                : 'bg-blue-50 text-blue-700'
                                             : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                                         }`}
                                 >
@@ -101,13 +110,17 @@ export default function Header() {
                                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
                                 className="flex items-center gap-3 p-2 rounded-xl hover:bg-gray-50 transition-colors"
                             >
-                                <div className="w-9 h-9 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-full flex items-center justify-center text-white font-semibold text-sm">
+                                <div className={`w-9 h-9 rounded-full flex items-center justify-center text-white font-semibold text-sm ${
+                                    user?.role === 'admin' 
+                                        ? 'bg-gradient-to-br from-purple-500 to-indigo-500'
+                                        : 'bg-gradient-to-br from-blue-500 to-cyan-500'
+                                }`}>
                                     {user?.name?.charAt(0)?.toUpperCase() || 'U'}
                                 </div>
                                 <div className="hidden sm:block text-left">
                                     <p className="text-sm font-semibold text-gray-900">{user?.name}</p>
                                     <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium ${getRoleBadgeColor(user?.role)}`}>
-                                        {user?.role}
+                                        {user?.role?.charAt(0).toUpperCase() + user?.role?.slice(1)}
                                     </span>
                                 </div>
                                 <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
@@ -136,6 +149,16 @@ export default function Header() {
                                         <Settings className="w-4 h-4" />
                                         Settings
                                     </Link>
+                                    {user?.role === 'admin' && (
+                                        <Link
+                                            to="/admin"
+                                            onClick={() => setProfileMenuOpen(false)}
+                                            className="flex items-center gap-3 px-4 py-2 text-sm text-purple-700 hover:bg-purple-50 transition-colors"
+                                        >
+                                            <Shield className="w-4 h-4" />
+                                            Admin Portal
+                                        </Link>
+                                    )}
                                     <div className="border-t border-gray-100 mt-2 pt-2">
                                         <button
                                             onClick={handleLogout}
@@ -171,7 +194,9 @@ export default function Header() {
                                         to={link.path}
                                         onClick={() => setMobileMenuOpen(false)}
                                         className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${isActive(link.path)
-                                                ? 'bg-blue-50 text-blue-700'
+                                                ? link.path === '/admin'
+                                                    ? 'bg-purple-50 text-purple-700'
+                                                    : 'bg-blue-50 text-blue-700'
                                                 : 'text-gray-600 hover:bg-gray-50'
                                             }`}
                                     >

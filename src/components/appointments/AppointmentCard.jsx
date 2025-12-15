@@ -212,6 +212,20 @@ export default function AppointmentCard({
                         </p>
                     </div>
                 )}
+
+                {/* Completion Notes */}
+                {appointment.status === 'completed' && appointment.completion_notes && (
+                    <div className="mt-3 p-3 bg-green-50 rounded-lg border border-green-100">
+                        <p className="text-sm text-green-700">
+                            <strong>Completion Notes:</strong> {appointment.completion_notes}
+                        </p>
+                        {appointment.completed_at && (
+                            <p className="text-xs text-green-600 mt-1">
+                                Completed on: {new Date(appointment.completed_at).toLocaleString()}
+                            </p>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Actions */}

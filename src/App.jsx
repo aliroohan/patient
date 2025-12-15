@@ -9,6 +9,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Warnings from "./pages/Warnings";
 import Appointments from "./pages/Appointments";
+import AdminPortal from "./pages/AdminPortal";
 
 function AppLayout({ children }) {
   return (
@@ -90,6 +91,18 @@ function App() {
               </ProtectedRoute>
             }
           />
+          
+          {/* Admin Portal */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <AppLayout>
+                  <AdminPortal />
+                </AppLayout>
+              </ProtectedRoute>
+            }
+          />
         </Routes>
       </Router>
     </AuthProvider>
@@ -97,4 +110,3 @@ function App() {
 }
 
 export default App;
-
